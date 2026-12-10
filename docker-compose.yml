@@ -1,0 +1,17 @@
+# One command:  docker compose up --build   →  http://localhost:3000
+# Put GEMINI_API_KEY (or AI_PROVIDER=openai + OPENAI_API_KEY) and JWT_SECRET in .env first.
+services:
+  cited:
+    build: .
+    ports:
+      - "3000:3000"
+    env_file: .env
+    environment:
+      DATA_DIR: /data
+      API_INTERNAL_URL: http://127.0.0.1:4000
+    volumes:
+      - cited-data:/data
+    restart: unless-stopped
+
+volumes:
+  cited-data:

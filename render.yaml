@@ -1,0 +1,38 @@
+# Render Blueprint — one web service runs both processes:
+#   Next.js on $PORT (public)  →  proxies /api/*  →  Express on :4000 (private, same container)
+# Deploy: Render dashboard → New → Blueprint → pick this repo. Paste GEMINI_API_KEY when asked.
+services:
+  - type: web
+    name: cited
+    runtime: node
+    plan: free
+    region: singapore
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: NODE_ENV
+        value: production
+      - key: AI_PROVIDER
+        value: gemini
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: API_PORT
+        value: "4000"
+      - key: API_INTERNAL_URL
+        value: http://127.0.0.1:4000
+      - key: DATA_DIR
+        value: ./data
+    # The free plan's filesystem is wiped on every deploy/restart. For data that survives,
+    # switch to a paid plan, uncomment the disk, and set DATA_DIR=/var/data.
+    # disk:
+    #   name: cited-data
+    #   mountPath: /var/data
+    #   sizeGB: 1
