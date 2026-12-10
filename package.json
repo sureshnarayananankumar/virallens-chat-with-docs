@@ -1,0 +1,24 @@
+{
+  "name": "cited",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Cited — chat with your documents and get answers with receipts. RAG app: Next.js + Tailwind frontend, Express + TypeScript backend.",
+  "workspaces": [
+    "server",
+    "web"
+  ],
+  "scripts": {
+    "setup": "node scripts/setup.mjs",
+    "dev": "node scripts/setup.mjs && concurrently -k -n api,web -c cyan,magenta \"npm run dev -w server\" \"npm run dev -w web\"",
+    "build": "npm run build -w server && npm run build -w web",
+    "start": "concurrently -k -n api,web -c cyan,magenta \"npm run start -w server\" \"npm run start -w web\"",
+    "test": "npm run test -w server",
+    "typecheck": "npm run typecheck -w server && npm run typecheck -w web"
+  },
+  "devDependencies": {
+    "concurrently": "^9.2.0"
+  },
+  "engines": {
+    "node": ">=20.10"
+  }
+}
