@@ -57,6 +57,10 @@ export class MockProvider implements AIProvider {
       best.score >= Math.min(2, qTokens.size)
         ? `${best.sentence} [${best.id}]`
         : "[[NOT_FOUND]] I couldn't find this in your documents.";
-    for (const piece of answer.match(/.{1,12}/gs) ?? []) yield piece;
+    const delay = Number(process.env.MOCK_STREAM_DELAY_MS ?? 0);
+    for (const piece of answer.match(/.{1,12}/gs) ?? []) {
+      if (delay) await new Promise((r) => setTimeout(r, delay));
+      yield piece;
+    }
   }
 }
