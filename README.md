@@ -9,7 +9,7 @@
 Upload contracts, policies, manuals and reports, ask in plain language, and see the exact passage and page behind every sentence.
 When the answer isn't in your files, Cited says so instead of guessing.
 
-[![Live demo](https://img.shields.io/badge/Live_demo-Render-1b2333?style=for-the-badge)](#-live-demo)
+[![Live demo](https://img.shields.io/badge/Live_demo-cited--ky01.onrender.com-1b2333?style=for-the-badge)](https://cited-ky01.onrender.com)
 [![Tests](https://img.shields.io/badge/tests-28_passing-1f7a5a?style=for-the-badge)](#-tests)
 [![Stack](https://img.shields.io/badge/TypeScript-Next.js_·_Tailwind_·_Express-ffe45c?style=for-the-badge&labelColor=1b2333)](#-how-it-works)
 
@@ -40,7 +40,7 @@ When the answer isn't in your files, Cited says so instead of guessing.
 
 ## 🌐 Live demo
 
-**URL:** _added after the first Render deploy (see `render.yaml`)_
+**👉 https://cited-ky01.onrender.com**
 
 Sign up with any email (it isn't verified) and upload your own files. Sample files are in [`samples/`](samples/):
 
