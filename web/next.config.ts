@@ -11,6 +11,8 @@ const nextConfig: NextConfig = {
   experimental: {
     // Allow document uploads through the proxy (Express enforces the real limit).
     proxyClientMaxBodySize: "30mb",
+    // Default is 30 s, which cut off slower model answers mid-stream.
+    proxyTimeout: 180_000,
   },
   poweredByHeader: false,
 };

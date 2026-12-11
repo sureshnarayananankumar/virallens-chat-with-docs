@@ -6,7 +6,17 @@ const DIMS = 768;
 
 export class GeminiProvider implements AIProvider {
   readonly name = "gemini";
-  constructor(private apiKey: string, readonly chatModel: string, private embedModelId: string) {}
+  /** Set to false the first time the model rejects thinkingConfig (older 2.x models). */
+  private sendThinking: boolean;
+
+  constructor(
+    private apiKey: string,
+    readonly chatModel: string,
+    private embedModelId: string,
+    private thinkingLevel = "low"
+  ) {
+    this.sendThinking = !!thinkingLevel && thinkingLevel !== "off";
+  }
 
   get embedModel() {
     return `gemini:${this.embedModelId}:${DIMS}`;
@@ -52,18 +62,38 @@ export class GeminiProvider implements AIProvider {
         parts: [{ text: m.content }],
       })),
       generationConfig: {
-        maxOutputTokens: opts.maxTokens ?? 2048,
+        // Thinking tokens count against maxOutputTokens, so leave headroom.
+        maxOutputTokens: (opts.maxTokens ?? 2048) + 2048,
         ...(opts.json ? { responseMimeType: "application/json" } : {}),
+        // Current Flash models "think" at medium/high by default, which can take 30–90 s.
+        // Answering from supplied sources needs little reasoning, so keep it low.
+        ...(this.sendThinking ? { thinkingConfig: { thinkingLevel: this.thinkingLevel } } : {}),
       },
     });
   }
 
+  /** POST to the model; if it rejects thinkingConfig (400), drop it and retry once. */
+  private async post(path: string, opts: ChatOptions, retries: number, timeoutMs: number) {
+    const go = () =>
+      fetchWithRetry(
+        `${BASE}/models/${this.chatModel}:${path}`,
+        { method: "POST", headers: this.headers(), body: this.body(opts), signal: opts.signal },
+        { label: "Gemini chat", retries, timeoutMs }
+      );
+    try {
+      return await go();
+    } catch (e) {
+      if (this.sendThinking && e instanceof AIError && e.status === 400 && /thinking/i.test(e.message)) {
+        console.warn(`[ai] ${this.chatModel} rejected thinkingConfig; continuing without it`);
+        this.sendThinking = false;
+        return go();
+      }
+      throw e;
+    }
+  }
+
   async *chatStream(opts: ChatOptions) {
-    const res = await fetchWithRetry(
-      `${BASE}/models/${this.chatModel}:streamGenerateContent?alt=sse`,
-      { method: "POST", headers: this.headers(), body: this.body(opts), signal: opts.signal },
-      { label: "Gemini chat", retries: 2 }
-    );
+    const res = await this.post("streamGenerateContent?alt=sse", opts, 1, 75_000);
     for await (const data of sseData(res)) {
       let json: any;
       try {
@@ -80,11 +110,7 @@ export class GeminiProvider implements AIProvider {
   }
 
   async chat(opts: ChatOptions) {
-    const res = await fetchWithRetry(
-      `${BASE}/models/${this.chatModel}:generateContent`,
-      { method: "POST", headers: this.headers(), body: this.body(opts), signal: opts.signal },
-      { label: "Gemini chat" }
-    );
+    const res = await this.post("generateContent", opts, 2, 75_000);
     const json: any = await res.json();
     const parts: any[] = json.candidates?.[0]?.content?.parts ?? [];
     return parts.filter((p) => !p.thought && typeof p.text === "string").map((p) => p.text).join("");

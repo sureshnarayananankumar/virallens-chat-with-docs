@@ -32,6 +32,8 @@ export const config = {
     apiKey: process.env.GEMINI_API_KEY ?? "",
     chatModel: process.env.GEMINI_CHAT_MODEL || "gemini-flash-latest",
     embedModel: process.env.GEMINI_EMBED_MODEL || "gemini-embedding-001",
+    /** minimal | low | medium | high | off (off = don't send thinkingConfig) */
+    thinkingLevel: (process.env.GEMINI_THINKING_LEVEL || "low").toLowerCase(),
   },
   openai: {
     apiKey: process.env.OPENAI_API_KEY ?? "",

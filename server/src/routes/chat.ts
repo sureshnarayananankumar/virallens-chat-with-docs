@@ -109,7 +109,13 @@ export function chatRouter(db: DB, ai: AIProvider) {
     res.flushHeaders();
 
     const abort = new AbortController();
+    // Comment-line heartbeat keeps proxies (Next, Render's edge) from idling the stream out
+    // while the model is still thinking.
+    const heartbeat = setInterval(() => {
+      if (!res.writableEnded) res.write(": ping\n\n");
+    }, 15_000);
     res.on("close", () => {
+      clearInterval(heartbeat);
       if (!res.writableEnded) abort.abort();
     });
 
@@ -178,7 +184,17 @@ export function chatRouter(db: DB, ai: AIProvider) {
     } catch (e: any) {
       if (abort.signal.aborted) return;
       console.error("[chat] error:", e?.message ?? e);
-      sse(res, "error", { error: e?.status === 429 ? "The AI provider is rate-limiting requests. Wait a moment and try again." : "Something went wrong generating the answer. Please try again." });
+      const timedOut = e?.name === "TimeoutError" || /timeout|aborted/i.test(String(e?.message));
+      sse(res, "error", {
+        error:
+          e?.status === 429
+            ? "The AI provider is rate-limiting requests. Wait a moment and try again."
+            : timedOut
+              ? "The AI model took too long to answer. Try again, or ask a narrower question."
+              : e?.status === 400 || e?.status === 403
+                ? "The AI provider rejected the request. Check the API key and model name in the server settings."
+                : "Something went wrong generating the answer. Please try again.",
+      });
       res.end();
     }
   });

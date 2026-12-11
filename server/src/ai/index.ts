@@ -12,7 +12,7 @@ export function createProvider(): AIProvider {
       return new MockProvider();
     case "gemini":
     default:
-      return new GeminiProvider(config.gemini.apiKey, config.gemini.chatModel, config.gemini.embedModel);
+      return new GeminiProvider(config.gemini.apiKey, config.gemini.chatModel, config.gemini.embedModel, config.gemini.thinkingLevel);
   }
 }
 
