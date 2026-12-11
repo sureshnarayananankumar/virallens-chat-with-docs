@@ -199,11 +199,22 @@ function highlight(excerpt: string, claims: string[]) {
   if (!claims.length) return [{ text, mark: false }];
   const claimToks = claims.map((c) => new Set(toks(c)));
   const parts = text.split(/(\n)/).flatMap((line) => (line === "\n" ? [line] : line.split(/(?<=[.!?;])[ \t]+/)));
+  // Specific values ($12, 14, 25%, INR 4,50,000) are the strongest evidence that a line was used —
+  // a table header shares words with the question but never the answer's figures.
+  const isValue = (x: string) => /\d/.test(x);
   return parts.map((p, i) => {
     if (p === "\n" || !p.trim()) return { text: p, mark: false };
     const t = toks(p);
-    const best = Math.max(...claimToks.map((ct) => (t.length ? t.filter((x) => ct.has(x)).length / Math.min(t.length, ct.size || 1) : 0)));
     const sep = parts[i + 1] === "\n" || i === parts.length - 1 ? "" : " ";
-    return { text: p + sep, mark: t.length >= 2 && best >= 0.5 };
+    let mark = false;
+    for (const ct of claimToks) {
+      if (!t.length) break;
+      const shared = t.filter((x) => ct.has(x));
+      const values = shared.filter(isValue).length;
+      const lineValues = t.filter(isValue).length;
+      const ratio = shared.length / Math.min(t.length, ct.size || 1);
+      if ((values > 0 && shared.length >= 2) || (ratio >= 0.5 && (lineValues === 0 || values > 0) && t.length >= 2)) mark = true;
+    }
+    return { text: p + sep, mark };
   });
 }
