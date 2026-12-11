@@ -250,7 +250,7 @@ export class DocumentService {
   private async summarize(doc: DocumentRow, texts: string[]) {
     let sample = "";
     for (const t of texts) {
-      if (sample.length + t.length > 14_000) break;
+      if (sample.length + t.length > 8_000) break;
       sample += t + "\n\n";
     }
     try {

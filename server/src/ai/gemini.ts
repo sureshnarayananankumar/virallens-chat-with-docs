@@ -74,11 +74,12 @@ export class GeminiProvider implements AIProvider {
 
   /** POST to the model; if it rejects thinkingConfig (400), drop it and retry once. */
   private async post(path: string, opts: ChatOptions, retries: number, timeoutMs: number) {
+    const label = opts.json ? "Gemini summary" : path.startsWith("stream") ? "Gemini answer" : "Gemini chat";
     const go = () =>
       fetchWithRetry(
         `${BASE}/models/${this.chatModel}:${path}`,
         { method: "POST", headers: this.headers(), body: this.body(opts), signal: opts.signal },
-        { label: "Gemini chat", retries, timeoutMs }
+        { label, retries, timeoutMs }
       );
     try {
       return await go();
@@ -110,7 +111,7 @@ export class GeminiProvider implements AIProvider {
   }
 
   async chat(opts: ChatOptions) {
-    const res = await this.post("generateContent", opts, 2, 75_000);
+    const res = await this.post("generateContent", opts, opts.json ? 1 : 2, 75_000);
     const json: any = await res.json();
     const parts: any[] = json.candidates?.[0]?.content?.parts ?? [];
     return parts.filter((p) => !p.thought && typeof p.text === "string").map((p) => p.text).join("");
