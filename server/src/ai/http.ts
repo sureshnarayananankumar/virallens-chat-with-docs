@@ -10,11 +10,14 @@ export async function fetchWithRetry(
   let lastErr: unknown;
   const started = Date.now();
   for (let attempt = 0; attempt <= retries; attempt++) {
-    const timeout = AbortSignal.timeout(timeoutMs);
-    const signal = init.signal ? AbortSignal.any([init.signal, timeout]) : timeout;
+    // The timeout covers waiting for the response to *start* (headers). Once a stream
+    // is flowing it isn't cut off just because a long answer takes a while to finish.
+    const ac = new AbortController();
+    const timer = setTimeout(() => ac.abort(new DOMException(`${label} timed out`, "TimeoutError")), timeoutMs);
+    const signal = init.signal ? AbortSignal.any([init.signal, ac.signal]) : ac.signal;
     const t0 = Date.now();
     try {
-      const res = await fetch(url, { ...init, signal });
+      const res = await fetch(url, { ...init, signal }).finally(() => clearTimeout(timer));
       if (res.ok) {
         // Headers only — for streams this is time-to-first-byte. Never logs content.
         const ms = Date.now() - t0;

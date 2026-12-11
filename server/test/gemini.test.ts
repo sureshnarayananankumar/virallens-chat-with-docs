@@ -22,4 +22,20 @@ describe("Gemini provider", () => {
     expect(bodies[0].generationConfig.thinkingConfig).toEqual({ thinkingLevel: "low" });
     expect(bodies[1].generationConfig.thinkingConfig).toBeUndefined();
   });
+
+  it("falls back to the next model when the preferred one is missing, and remembers it", async () => {
+    const urls: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        urls.push(url);
+        if (url.includes("/models/lite-model:")) return new Response(JSON.stringify({ error: { message: "not found" } }), { status: 404 });
+        return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: "ok" }] } }] }), { status: 200 });
+      })
+    );
+    const g = new GeminiProvider("k", "lite-model, full-model", "emb", "low");
+    expect(await g.chat({ system: "s", messages: [{ role: "user", content: "hi" }] })).toBe("ok");
+    expect(await g.chat({ system: "s", messages: [{ role: "user", content: "hi" }] })).toBe("ok");
+    expect(urls.map((u) => u.match(/models\/([^:]+)/)?.[1])).toEqual(["lite-model", "full-model", "full-model"]);
+  });
 });

@@ -10,7 +10,7 @@ Upload contracts, policies, manuals and reports, ask in plain language, and see 
 When the answer isn't in your files, Cited says so instead of guessing.
 
 [![Live demo](https://img.shields.io/badge/Live_demo-cited--ky01.onrender.com-1b2333?style=for-the-badge)](https://cited-ky01.onrender.com)
-[![Tests](https://img.shields.io/badge/tests-29_passing-1f7a5a?style=for-the-badge)](#-tests)
+[![Tests](https://img.shields.io/badge/tests-30_passing-1f7a5a?style=for-the-badge)](#-tests)
 [![Stack](https://img.shields.io/badge/TypeScript-Next.js_·_Tailwind_·_Express-ffe45c?style=for-the-badge&labelColor=1b2333)](#-how-it-works)
 
 <sub>ViralLens take-home: <i>Chat With Your Documents</i>, a RAG app built from scratch with no RAG framework or "chat with your docs" template.</sub>
@@ -82,13 +82,13 @@ GEMINI_API_KEY=your-key-here
 | `npm run dev` | API on `:4000` (hot reload) and web on `:3000`. The browser only talks to `:3000`, which proxies `/api/*` to the API. |
 | `npm run build && npm start` | Production build, the same command Render runs. Honours `$PORT`. |
 | `docker compose up --build` | A single container with SQLite on a named volume. *(The Dockerfile is provided but couldn't be built in my environment, which had no Docker daemon. `npm run dev` is the tested path.)* |
-| `npm test` | 29 API and unit tests on an offline mock model. No key needed. |
+| `npm test` | 30 API and unit tests on an offline mock model. No key needed. |
 
 **Models** (override in `.env`):
 
 | Provider | Chat | Embeddings |
 |---|---|---|
-| Gemini *(default)* | `gemini-flash-latest` | `gemini-embedding-001` (768-d) |
+| Gemini *(default)* | `gemini-flash-lite-latest`, falling back to `gemini-flash-latest` | `gemini-embedding-001` (768-d) |
 | OpenAI | `gpt-5.4-mini` | `text-embedding-3-small` |
 
 If you switch provider later, stored chunks are re-embedded automatically on startup. Each vector records which model made it.
@@ -273,7 +273,7 @@ with the columns glued together, so "100 GB" could belong to any column. pdf.js 
 npm test
 ```
 
-29 tests run against an in-memory database and the offline mock model:
+30 tests run against an in-memory database and the offline mock model:
 
 - **Isolation:** another user gets 404 on list, read, chunks and delete, and their retrieval can't surface your chunks.
 - **Grounding:** a fabricated citation `[7]` is removed, an uncited answer is never "grounded", `NOT_FOUND` is detected and hidden, and off-topic questions return "not found" with no citations.

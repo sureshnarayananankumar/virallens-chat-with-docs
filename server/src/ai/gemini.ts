@@ -6,8 +6,12 @@ const DIMS = 768;
 
 export class GeminiProvider implements AIProvider {
   readonly name = "gemini";
-  /** Set to false the first time the model rejects thinkingConfig (older 2.x models). */
-  private sendThinking: boolean;
+  /** Models that rejected thinkingConfig (older 2.x models); we stop sending it to them. */
+  private noThinking = new Set<string>();
+  /** Chat models in order of preference ("a,b" in GEMINI_CHAT_MODEL); later ones are fallbacks. */
+  private models: string[];
+  /** Index of the model that last answered; we start there next time. */
+  private preferred = 0;
 
   constructor(
     private apiKey: string,
@@ -15,7 +19,8 @@ export class GeminiProvider implements AIProvider {
     private embedModelId: string,
     private thinkingLevel = "low"
   ) {
-    this.sendThinking = !!thinkingLevel && thinkingLevel !== "off";
+    this.models = chatModel.split(",").map((m) => m.trim()).filter(Boolean);
+    if (!thinkingLevel || thinkingLevel === "off") this.models.forEach((m) => this.noThinking.add(m));
   }
 
   get embedModel() {
@@ -54,7 +59,7 @@ export class GeminiProvider implements AIProvider {
     return out;
   }
 
-  private body(opts: ChatOptions) {
+  private body(opts: ChatOptions, model: string) {
     return JSON.stringify({
       systemInstruction: { parts: [{ text: opts.system }] },
       contents: opts.messages.map((m) => ({
@@ -67,34 +72,56 @@ export class GeminiProvider implements AIProvider {
         ...(opts.json ? { responseMimeType: "application/json" } : {}),
         // Current Flash models "think" at medium/high by default, which can take 30–90 s.
         // Answering from supplied sources needs little reasoning, so keep it low.
-        ...(this.sendThinking ? { thinkingConfig: { thinkingLevel: this.thinkingLevel } } : {}),
+        ...(!this.noThinking.has(model) ? { thinkingConfig: { thinkingLevel: this.thinkingLevel } } : {}),
       },
     });
   }
 
-  /** POST to the model; if it rejects thinkingConfig (400), drop it and retry once. */
-  private async post(path: string, opts: ChatOptions, retries: number, timeoutMs: number) {
+  /**
+   * POST to the preferred chat model. If it rejects thinkingConfig (400), retry it without.
+   * If it's missing (404) or doesn't start responding in time, fall back to the next model.
+   */
+  private async post(path: string, opts: ChatOptions, timeoutMs: number) {
     const label = opts.json ? "Gemini summary" : path.startsWith("stream") ? "Gemini answer" : "Gemini chat";
-    const go = () =>
-      fetchWithRetry(
-        `${BASE}/models/${this.chatModel}:${path}`,
-        { method: "POST", headers: this.headers(), body: this.body(opts), signal: opts.signal },
-        { label, retries, timeoutMs }
-      );
-    try {
-      return await go();
-    } catch (e) {
-      if (this.sendThinking && e instanceof AIError && e.status === 400 && /thinking/i.test(e.message)) {
-        console.warn(`[ai] ${this.chatModel} rejected thinkingConfig; continuing without it`);
-        this.sendThinking = false;
-        return go();
+    const order = [...this.models.slice(this.preferred), ...this.models.slice(0, this.preferred)];
+    let lastErr: unknown;
+    for (const model of order) {
+      const isLast = model === order[order.length - 1];
+      const go = () =>
+        fetchWithRetry(
+          `${BASE}/models/${model}:${path}`,
+          { method: "POST", headers: this.headers(), body: this.body(opts, model), signal: opts.signal },
+          // Don't burn time retrying a slow model when there's another to try.
+          { label: `${label} (${model})`, retries: isLast ? 1 : 0, timeoutMs }
+        );
+      try {
+        try {
+          const res = await go();
+          this.preferred = this.models.indexOf(model);
+          return res;
+        } catch (e) {
+          if (!this.noThinking.has(model) && e instanceof AIError && e.status === 400 && /thinking/i.test(e.message)) {
+            console.warn(`[ai] ${model} rejected thinkingConfig; continuing without it`);
+            this.noThinking.add(model);
+            const res = await go();
+            this.preferred = this.models.indexOf(model);
+            return res;
+          }
+          throw e;
+        }
+      } catch (e: any) {
+        if (opts.signal?.aborted) throw e;
+        lastErr = e;
+        const fallbackable = e?.name === "TimeoutError" || (e instanceof AIError && (e.status === 404 || e.status === 429 || (e.status ?? 0) >= 500));
+        if (!fallbackable || isLast) throw e;
+        console.warn(`[ai] ${label}: ${model} failed (${e?.status ?? e?.name}); falling back to ${order[order.indexOf(model) + 1]}`);
       }
-      throw e;
     }
+    throw lastErr;
   }
 
   async *chatStream(opts: ChatOptions) {
-    const res = await this.post("streamGenerateContent?alt=sse", opts, 1, 75_000);
+    const res = await this.post("streamGenerateContent?alt=sse", opts, 45_000);
     for await (const data of sseData(res)) {
       let json: any;
       try {
@@ -111,7 +138,7 @@ export class GeminiProvider implements AIProvider {
   }
 
   async chat(opts: ChatOptions) {
-    const res = await this.post("generateContent", opts, opts.json ? 1 : 2, 75_000);
+    const res = await this.post("generateContent", opts, opts.json ? 90_000 : 60_000);
     const json: any = await res.json();
     const parts: any[] = json.candidates?.[0]?.content?.parts ?? [];
     return parts.filter((p) => !p.thought && typeof p.text === "string").map((p) => p.text).join("");

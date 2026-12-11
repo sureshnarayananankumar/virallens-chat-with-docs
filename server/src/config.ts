@@ -30,7 +30,9 @@ export const config = {
   provider: ((process.env.AI_PROVIDER ?? "gemini").toLowerCase() as ProviderName),
   gemini: {
     apiKey: process.env.GEMINI_API_KEY ?? "",
-    chatModel: process.env.GEMINI_CHAT_MODEL || "gemini-flash-latest",
+    // Comma-separated: first is preferred, the rest are fallbacks (on 404 / timeout / 5xx).
+    // Flash-Lite answers in seconds; full Flash was taking 30–90 s on free keys.
+    chatModel: process.env.GEMINI_CHAT_MODEL || "gemini-flash-lite-latest,gemini-flash-latest",
     embedModel: process.env.GEMINI_EMBED_MODEL || "gemini-embedding-001",
     /** minimal | low | medium | high | off (off = don't send thinkingConfig) */
     thinkingLevel: (process.env.GEMINI_THINKING_LEVEL || "low").toLowerCase(),
